@@ -119,6 +119,7 @@ class GeoGuru_IndexNowService {
             $written = $wp_filesystem->put_contents($path, $key, FS_CHMOD_FILE) !== false;
         }
         if (! $written) {
+            // phpcs:ignore PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- IndexNow requires the key file at the site root; the name is our own validated key.
             $written = @file_put_contents($path, $key, LOCK_EX) !== false;
         }
 
@@ -315,6 +316,7 @@ class GeoGuru_IndexNowService {
         if (! isset($_SERVER['REQUEST_URI'])) {
             return false;
         }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared to our own key path; sanitize_text_field() would drop percent-encoded bytes and change the comparison.
         $actual = wp_parse_url(rawurldecode(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH);
         if (! is_string($actual)) {
             return false;

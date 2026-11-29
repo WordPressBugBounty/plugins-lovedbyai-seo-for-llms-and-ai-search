@@ -6,6 +6,7 @@ class GeoGuru_WebmcpToolsService {
 
     const OPTION = 'geoguru_webmcp_tools';
     const LOCK = 'geoguru_webmcp_tools_lock';
+    const REFRESH_HOOK = 'geoguru_webmcp_refresh';
     const LOCK_TTL = 30;
     const FRESH_SECONDS = 600;
     const OUTAGE_RETRY_SECONDS = 300;
@@ -27,7 +28,24 @@ class GeoGuru_WebmcpToolsService {
     }
 
     public static function register_hooks() {
-        add_action('geoguru_webmcp_refresh', array(__CLASS__, 'run_scheduled_refresh'));
+        add_action(self::REFRESH_HOOK, array(__CLASS__, 'run_scheduled_refresh'));
+    }
+
+    // A refresh scheduled just before the plugin went off has no handler left to run it, so it is
+    // dropped here instead of waiting in the cron list. The saved tools and settings stay: the
+    // plugin may be switched back on.
+    public static function deactivate() {
+        wp_clear_scheduled_hook(self::REFRESH_HOOK);
+        delete_transient(self::LOCK);
+    }
+
+    // Everything WebMCP stored on this site. The site ID and secret token are not ours to remove:
+    // uninstall keeps them so a reinstall reconnects to the same website.
+    public static function uninstall() {
+        self::deactivate();
+        delete_option(self::OPTION);
+        delete_option('geoguru_webmcp_enabled');
+        delete_option('geoguru_webmcp_disabled_tools');
     }
 
     public static function run_scheduled_refresh() {
@@ -169,7 +187,7 @@ class GeoGuru_WebmcpToolsService {
             return;
         }
 
-        wp_schedule_single_event($this->now(), 'geoguru_webmcp_refresh');
+        wp_schedule_single_event($this->now(), self::REFRESH_HOOK);
 
         if ($this->is_overdue()) {
             add_action('shutdown', function () use ($service) {

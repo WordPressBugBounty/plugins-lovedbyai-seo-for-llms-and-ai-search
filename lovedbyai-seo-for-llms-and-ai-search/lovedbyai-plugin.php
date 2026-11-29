@@ -3,7 +3,7 @@
  * Plugin Name: LovedByAI - Generative Engine Optimization AI Search
  * Description: Automatically optimize your website to ensure it gets noticed by LLMs and AI search engines.
  * Plugin URI: https://lovedby.ai
- * Version: 2.10.1
+ * Version: 2.10.2
  * Author: LovedByAI
  * Author URI: https://lovedby.ai
  * Requires PHP: 7.1
@@ -67,9 +67,9 @@ foreach ($geoguru_required_files as $geoguru_file) {
 }
 
 // Menu/page slugs (static non-branded slugs so toggling white-label never changes URLs)
-$lovedbyai_portal_slug = 'ai-optimization-portal';
-$lovedbyai_settings_slug = 'ai-optimization-portal-settings';
-$lovedbyai_log_viewer_slug = 'ai-optimization-log-viewer';
+$geoguru_portal_slug = 'ai-optimization-portal';
+$geoguru_settings_slug = 'ai-optimization-portal-settings';
+$geoguru_log_viewer_slug = 'ai-optimization-log-viewer';
 define('LOVEDBYAI_DEFAULT_WHITE_LABEL_DISPLAY_NAME', 'AI Optimizations');
 
 register_activation_hook(__FILE__, 'geoguru_plugin_activated');
@@ -117,6 +117,7 @@ function geoguru_prune_expired_iframe_tokens() {
     $prefix = GEOGURU_IFRAME_TOKEN_OPTION_PREFIX;
     $like = $wpdb->esc_like($prefix) . '%';
 
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the options API cannot list options by name prefix; runs only on our admin pages.
     $option_names = $wpdb->get_col($wpdb->prepare(
         "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
         $like
@@ -339,6 +340,7 @@ function geoguru_current_rest_route() {
         return '';
     }
 
+    // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- only reads which REST route was asked for, the way WordPress itself does before any handler runs; nothing is saved or changed here.
     // WordPress rejects a request whose POST and GET values differ, so it serves no route.
     if (isset($_POST['rest_route'], $_GET['rest_route']) && $_POST['rest_route'] !== $_GET['rest_route']) {
         return '';
@@ -353,6 +355,7 @@ function geoguru_current_rest_route() {
         $route = is_string($_GET['rest_route']) ? sanitize_text_field(wp_unslash($_GET['rest_route'])) : '';
         return $route === '' ? '' : '/' . ltrim($route, '/');
     }
+    // phpcs:enable
 
     $uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '';
     $path = $uri === '' ? null : wp_parse_url($uri, PHP_URL_PATH);
@@ -414,12 +417,14 @@ function geoguru_read_request_token() {
     if (isset($_SERVER['HTTP_X_GEOGURU_TOKEN']) && is_string($_SERVER['HTTP_X_GEOGURU_TOKEN'])) {
         return sanitize_text_field(wp_unslash($_SERVER['HTTP_X_GEOGURU_TOKEN']));
     }
+    // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- this value is the credential itself: our session token, which the caller verifies. A nonce cannot be checked before it.
     if (isset($_GET['token']) && is_string($_GET['token'])) {
         return sanitize_text_field(wp_unslash($_GET['token']));
     }
     if (isset($_POST['token']) && is_string($_POST['token'])) {
         return sanitize_text_field(wp_unslash($_POST['token']));
     }
+    // phpcs:enable
     return '';
 }
 
@@ -1404,8 +1409,10 @@ function geoguru_rest_webmcp_tools($request) {
     }
 
     if (!defined('DONOTCACHEPAGE')) {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins agree on; it is theirs to name.
         define('DONOTCACHEPAGE', true);
     }
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own action.
     do_action('litespeed_control_set_nocache', 'webmcp tool list');
 
     $disabled = geoguru_webmcp_disabled_tools();
@@ -1575,7 +1582,7 @@ function geoguru_rest_webmcp_event($request) {
     }
 
     $country = isset($_SERVER['HTTP_CF_IPCOUNTRY']) && is_string($_SERVER['HTTP_CF_IPCOUNTRY'])
-        ? strtoupper(trim(wp_unslash($_SERVER['HTTP_CF_IPCOUNTRY'])))
+        ? strtoupper(sanitize_text_field(wp_unslash($_SERVER['HTTP_CF_IPCOUNTRY'])))
         : '';
     if (preg_match('/^[A-Z]{2}$/', $country)) {
         $event['country'] = $country;
@@ -1770,6 +1777,9 @@ function geoguru_plugin_deactivate() {
     if (class_exists('GeoGuru_ProductFeedService')) {
         GeoGuru_ProductFeedService::get_instance()->deactivate();
     }
+    if (class_exists('GeoGuru_WebmcpToolsService')) {
+        GeoGuru_WebmcpToolsService::deactivate();
+    }
 
     $logger->info('Plugin deactivated successfully');
 }
@@ -1799,6 +1809,11 @@ function geoguru_plugin_uninstall() {
     if (class_exists('GeoGuru_ProductFeedService')) {
         GeoGuru_ProductFeedService::get_instance()->uninstall();
     }
+    // geoguru_site_id and geoguru_secret_token are deliberately not deleted anywhere in this
+    // function: a reinstall then reconnects to the same website instead of registering a new one.
+    if (class_exists('GeoGuru_WebmcpToolsService')) {
+        GeoGuru_WebmcpToolsService::uninstall();
+    }
     delete_option('geoguru_ucp_catalog_enabled');
     delete_option('geoguru_ucp_catalog_entitled');
     delete_option('geoguru_supabase_url');
@@ -1826,6 +1841,7 @@ function geoguru_plugin_uninstall() {
     global $wpdb;
     $prefix = 'geoguru_iframe_token_';
     $like = $wpdb->esc_like($prefix) . '%';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the options API cannot delete by name prefix; uninstall only.
     $wpdb->query($wpdb->prepare(
         "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
         $like
@@ -1833,6 +1849,7 @@ function geoguru_plugin_uninstall() {
 
     // UCP keeps one transient per agent profile and per caller, so they are removed by prefix.
     foreach (array('_transient_geoguru_ucp_', '_transient_timeout_geoguru_ucp_') as $ucp_prefix) {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the transients API cannot delete by name prefix; uninstall only.
         $wpdb->query($wpdb->prepare(
             "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
             $wpdb->esc_like($ucp_prefix) . '%'
@@ -1840,6 +1857,7 @@ function geoguru_plugin_uninstall() {
     }
 
     // Delete overlay payload post meta so nothing is orphaned.
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- removes our one meta key from every post in a single statement; uninstall only.
     $wpdb->query($wpdb->prepare(
         "DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s",
         '_geoguru_overlay_payload_v1'
@@ -1847,8 +1865,8 @@ function geoguru_plugin_uninstall() {
 }
 
 // Add settings link to plugin actions
-add_filter('plugin_action_links_' . plugin_basename(__FILE__), function($links) use ($lovedbyai_portal_slug) {
-    $portal_link = '<a href="' . admin_url('admin.php?page=' . $lovedbyai_portal_slug) . '">Enable Optimizations</a>';
+add_filter('plugin_action_links_' . plugin_basename(__FILE__), function($links) use ($geoguru_portal_slug) {
+    $portal_link = '<a href="' . admin_url('admin.php?page=' . $geoguru_portal_slug) . '">Enable Optimizations</a>';
     array_unshift($links, $portal_link);
     return $links;
 });
@@ -1856,7 +1874,7 @@ add_filter('plugin_action_links_' . plugin_basename(__FILE__), function($links) 
 // Enqueue admin styles properly using WordPress enqueue functions
 add_action('admin_enqueue_scripts', 'geoguru_enqueue_admin_styles');
 function geoguru_enqueue_admin_styles($hook) {
-    global $lovedbyai_portal_slug, $lovedbyai_settings_slug, $lovedbyai_log_viewer_slug;
+    global $geoguru_portal_slug, $geoguru_settings_slug, $geoguru_log_viewer_slug;
     // Check if we're on one of our plugin's admin pages
     // Use get_current_screen() instead of $_GET to avoid nonce verification requirement
     $screen = get_current_screen();
@@ -1864,7 +1882,7 @@ function geoguru_enqueue_admin_styles($hook) {
     
     // Check more specific pages first to avoid conflicts
     // Portal settings page styles (hides WordPress admin notices)
-    if ($current_page === $lovedbyai_portal_slug . '_page_' . $lovedbyai_settings_slug || strpos($hook, $lovedbyai_settings_slug) !== false) {
+    if ($current_page === $geoguru_portal_slug . '_page_' . $geoguru_settings_slug || strpos($hook, $geoguru_settings_slug) !== false) {
         // Register and enqueue a style handle
         wp_register_style('geoguru-portal-settings-styles', false, array(), GEOGURU_PLUGIN_VERSION);
         wp_enqueue_style('geoguru-portal-settings-styles');
@@ -1879,7 +1897,7 @@ function geoguru_enqueue_admin_styles($hook) {
     }
     
     // Log viewer page styles
-    if ($current_page === $lovedbyai_portal_slug . '_page_' . $lovedbyai_log_viewer_slug || strpos($hook, $lovedbyai_log_viewer_slug) !== false) {
+    if ($current_page === $geoguru_portal_slug . '_page_' . $geoguru_log_viewer_slug || strpos($hook, $geoguru_log_viewer_slug) !== false) {
         // Register and enqueue a style handle (using false for inline-only styles)
         wp_register_style('geoguru-log-viewer-styles', false, array(), GEOGURU_PLUGIN_VERSION);
         wp_enqueue_style('geoguru-log-viewer-styles');
@@ -1911,7 +1929,7 @@ function geoguru_enqueue_admin_styles($hook) {
     
     // Portal page styles (hides WordPress admin notices)
     // Check this last since portal slug can be substring of settings slug
-    if ($current_page === 'toplevel_page_' . $lovedbyai_portal_slug || strpos($hook, $lovedbyai_portal_slug) !== false) {
+    if ($current_page === 'toplevel_page_' . $geoguru_portal_slug || strpos($hook, $geoguru_portal_slug) !== false) {
         // Register and enqueue a style handle
         wp_register_style('geoguru-portal-styles', false, array(), GEOGURU_PLUGIN_VERSION);
         wp_enqueue_style('geoguru-portal-styles');
@@ -2024,15 +2042,37 @@ function geoguru_get_menu_icon() {
     return 'data:image/svg+xml;base64,' . $svg;
 }
 
+/**
+ * Give a page registered without a parent menu its browser-tab title.
+ *
+ * WordPress looks a page's title up in the menus it draws, so a hidden page gets none: the tab
+ * reads only the site name, and admin-header.php passes null to strip_tags() (a deprecation notice
+ * on PHP 8.1+). The page's load- hook runs before that header, and get_admin_page_title() returns
+ * a title that is already set.
+ *
+ * @param string|false $hook       What add_submenu_page() returned; false when the user may not open the page.
+ * @param string       $page_title Plain-text title. Build it from geoguru_get_display_name() so it follows white-label.
+ */
+function geoguru_set_hidden_admin_page_title($hook, $page_title) {
+    if (!is_string($hook) || $hook === '') {
+        return;
+    }
+    add_action('load-' . $hook, function () use ($page_title) {
+        global $title;
+        // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the documented way to title an admin page that has no menu entry; only runs on our own page.
+        $title = $page_title;
+    });
+}
+
 // Add settings page to the WordPress admin menu
-add_action('admin_menu', function() use ($lovedbyai_portal_slug, $lovedbyai_settings_slug, $lovedbyai_log_viewer_slug) {
+add_action('admin_menu', function() use ($geoguru_portal_slug, $geoguru_settings_slug, $geoguru_log_viewer_slug) {
     $display_name = geoguru_get_display_name();
     // Top-level menu (loads portal app in iframe)
     add_menu_page(
         $display_name, // Page title
         $display_name, // Menu title
         'manage_options', // Capability
-        $lovedbyai_portal_slug, // Menu slug
+        $geoguru_portal_slug, // Menu slug
         '', // No callback for parent, handled by first submenu
         geoguru_get_menu_icon(), // Custom SVG icon
         2 // Position (after Dashboard)
@@ -2040,46 +2080,56 @@ add_action('admin_menu', function() use ($lovedbyai_portal_slug, $lovedbyai_sett
 
     // First submenu: "Home" (loads portal app in iframe)
     add_submenu_page(
-        $lovedbyai_portal_slug, // Parent slug
+        $geoguru_portal_slug, // Parent slug
         $display_name . ' Home', // Page title
         'Home', // Menu title
         'manage_options', // Capability
-        $lovedbyai_portal_slug, // Menu slug (same as parent to make this default)
+        $geoguru_portal_slug, // Menu slug (same as parent to make this default)
         'geoguru_render_portal_page' // Callback function
     );
 
     // Add Advanced Settings submenu (loads WordpressSettings page in iframe)
     add_submenu_page(
-        $lovedbyai_portal_slug, // Parent slug
+        $geoguru_portal_slug, // Parent slug
         $display_name . ' Advanced Settings', // Page title
         'Advanced Settings', // Menu title
         'manage_options', // Capability
-        $lovedbyai_settings_slug, // Menu slug
+        $geoguru_settings_slug, // Menu slug
         'geoguru_render_portal_settings_page' // Callback function
     );
 
-    add_submenu_page(
-        null,
-        'Environment Diagnosis',
-        __('Environment Diagnosis', 'lovedbyai-seo-for-llms-and-ai-search'),
-        'manage_options',
-        GEOGURU_DIAGNOSTIC_PAGE_SLUG,
-        'geoguru_render_environment_diagnosis_page'
+    // Two pages reached by direct link only (no parent menu). Their titles carry the display name,
+    // like the pages above, so a white-label site shows the partner's brand in the browser tab.
+    $diagnosis_title = $display_name . ' ' . __('Environment Diagnosis', 'lovedbyai-seo-for-llms-and-ai-search');
+    geoguru_set_hidden_admin_page_title(
+        add_submenu_page(
+            null,
+            $diagnosis_title,
+            $diagnosis_title,
+            'manage_options',
+            GEOGURU_DIAGNOSTIC_PAGE_SLUG,
+            'geoguru_render_environment_diagnosis_page'
+        ),
+        $diagnosis_title
     );
 
-    add_submenu_page(
-        null,
-        __('Manual website credentials', 'lovedbyai-seo-for-llms-and-ai-search'),
-        null,
-        'manage_options',
-        GEOGURU_MANUAL_CREDENTIALS_PAGE_SLUG,
-        'geoguru_render_manual_credentials_page'
+    $manual_credentials_title = $display_name . ' ' . __('Manual website credentials', 'lovedbyai-seo-for-llms-and-ai-search');
+    geoguru_set_hidden_admin_page_title(
+        add_submenu_page(
+            null,
+            $manual_credentials_title,
+            $manual_credentials_title,
+            'manage_options',
+            GEOGURU_MANUAL_CREDENTIALS_PAGE_SLUG,
+            'geoguru_render_manual_credentials_page'
+        ),
+        $manual_credentials_title
     );
 
     $plugin_show_logs = get_option('geoguru_show_logs_menu', 0);
 
     if ($plugin_show_logs) {
-        add_submenu_page($lovedbyai_portal_slug, $display_name . ' Log Viewer', 'Log Viewer', 'manage_options', $lovedbyai_log_viewer_slug, 'geoguru_render_log_viewer_page');
+        add_submenu_page($geoguru_portal_slug, $display_name . ' Log Viewer', 'Log Viewer', 'manage_options', $geoguru_log_viewer_slug, 'geoguru_render_log_viewer_page');
     }
 });
 
@@ -2102,8 +2152,8 @@ function geoguru_render_log_viewer_page() {
         $logger->clear_logs();
         
         // Redirect to avoid resubmission
-        global $lovedbyai_log_viewer_slug;
-        wp_safe_redirect(admin_url('admin.php?page=' . $lovedbyai_log_viewer_slug . '&cleared=1'));
+        global $geoguru_log_viewer_slug;
+        wp_safe_redirect(admin_url('admin.php?page=' . $geoguru_log_viewer_slug . '&cleared=1'));
         exit;
     }
     
@@ -2207,7 +2257,7 @@ function geoguru_render_portal_page() {
         'wp_plugin_version' => GEOGURU_PLUGIN_VERSION,
     );
     $params += geoguru_white_label_portal_params();
-    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only, and only an allowlisted path passes.
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only: the value is only compared to the one allowed path and never used itself.
     $portal_path = geoguru_portal_deep_link_path(isset($_GET['portal_path']) ? wp_unslash($_GET['portal_path']) : '');
     if ($portal_path !== '') {
         $params['wp_portal_path'] = $portal_path;

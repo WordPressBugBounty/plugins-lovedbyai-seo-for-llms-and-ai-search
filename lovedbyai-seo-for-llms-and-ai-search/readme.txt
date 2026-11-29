@@ -1,10 +1,10 @@
-# LovedByAI – AI SEO, GEO & AEO for ChatGPT and AI Search, Agentic WooCommerce (ACP, UCP) & WebMCP
+# LovedByAI – AI SEO, GEO & AEO for ChatGPT and AI Search, Agentic Commerce for WooCommerce (ACP, UCP) & WebMCP
 Contributors: nivpenso
 Tags: ai seo, geo, aeo, chatgpt, agentic commerce
 Requires at least: 5.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 2.10.1
+Stable tag: 2.10.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -219,6 +219,12 @@ Yes. A free account at lovedby.ai is required to use this plugin. The free tier 
 The plugin embeds a service management interface (portal app) via iframe for configuration, monitoring, and analytics. This interface is hosted on LovedByAI servers and requires an active account connection.
 
 ## Changelog
+
+### 2.10.2
+- Tested with WordPress 7.2.
+- Deleting the plugin now also removes its saved AI agent tools data. Your website's connection details are kept, so installing it again reconnects the same site.
+- Two settings pages now show a proper title in the browser tab.
+- Smaller download: an unused library is no longer included.
 
 ### 2.10.1
 - Sign-in screen: when the plugin carries an agency's branding, it now shows that brand's name and logo before you sign in.

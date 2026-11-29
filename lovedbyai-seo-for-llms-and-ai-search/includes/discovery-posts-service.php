@@ -228,7 +228,7 @@ function geoguru_discovery_posts_list_ids($type_names, $after_id, $limit, $desc 
         $after = 'AND ID > %d';
         $order = 'ASC';
     }
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- keyset paging over the posts table, which WP_Query cannot do. The interpolated parts are fixed strings and generated placeholders; every value goes through prepare().
     $ids = $wpdb->get_col(
         $wpdb->prepare(
             "SELECT ID FROM {$wpdb->posts}
@@ -239,6 +239,7 @@ function geoguru_discovery_posts_list_ids($type_names, $after_id, $limit, $desc 
             array_merge(array_values($type_names), array((int) $after_id, (int) $limit))
         )
     );
+    // phpcs:enable
     return array_map('intval', (array) $ids);
 }
 
@@ -273,13 +274,14 @@ function geoguru_discovery_posts_load($ids, $whole) {
     $columns = 'ID, post_author, post_date, post_date_gmt, post_title, post_excerpt, post_status, comment_status,'
         . ' ping_status, post_password, post_name, post_modified, post_modified_gmt, post_parent, guid, menu_order,'
         . ' post_type, post_mime_type, comment_count, CHAR_LENGTH(post_content) AS geoguru_content_length';
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- reads many posts without their content in one query. The column list is a fixed string, and every id goes through prepare().
     $rows = $wpdb->get_results(
         $wpdb->prepare(
             "SELECT $columns FROM {$wpdb->posts} WHERE ID IN (" . implode(', ', array_fill(0, count($ids), '%d')) . ')',
             $ids
         )
     );
+    // phpcs:enable
     $by_id = array();
     foreach ((array) $rows as $row) {
         $row->filter = 'raw';
@@ -316,7 +318,7 @@ function geoguru_discovery_posts_meta_rows($ids, $length_keys, $value_keys) {
     $value_column = $value_keys
         ? 'IF(meta_key IN (' . implode(', ', array_fill(0, count($value_keys), '%s')) . '), meta_value, NULL)'
         : 'NULL';
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- one query for the meta of a whole page of posts, returning lengths instead of megabyte values. The interpolated parts are fixed SQL and generated placeholders; every value goes through prepare().
     $rows = $wpdb->get_results(
         $wpdb->prepare(
             "SELECT post_id, meta_key, CHAR_LENGTH(meta_value) AS geoguru_length, LEFT(meta_value, 20) AS geoguru_head,
@@ -327,6 +329,7 @@ function geoguru_discovery_posts_meta_rows($ids, $length_keys, $value_keys) {
             array_merge($value_keys, array_map('intval', $ids), $keys)
         )
     );
+    // phpcs:enable
     $meta = array();
     foreach ((array) $rows as $row) {
         $meta[(int) $row->post_id][(string) $row->meta_key] = array(
@@ -381,8 +384,10 @@ function geoguru_discovery_posts_site($plugin) {
     $default = null;
     $languages = array();
     if ($plugin === 'wpml') {
+        // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's own filters.
         $default = apply_filters('wpml_default_language', null);
         $active = apply_filters('wpml_active_languages', null, array('skip_missing' => 0));
+        // phpcs:enable
         $languages = is_array($active) ? array_map('strval', array_keys($active)) : array();
     } elseif ($plugin === 'polylang') {
         $default = pll_default_language('slug');
@@ -417,7 +422,7 @@ function geoguru_discovery_posts_languages($posts, $plugin) {
 
     // WPML keeps one row per post in icl_translations; one query covers the page.
     $table = $wpdb->prefix . 'icl_translations';
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- WPML's own table, read in one query per page of posts. The table name is our prefix plus a fixed string, and every value goes through prepare().
     $rows = $wpdb->get_results(
         $wpdb->prepare(
             "SELECT element_id, language_code FROM $table
@@ -426,6 +431,7 @@ function geoguru_discovery_posts_languages($posts, $plugin) {
             array_merge($ids, array($wpdb->esc_like('post_') . '%'))
         )
     );
+    // phpcs:enable
     // wpdb returns an empty array on a failed query too; last_error tells the two apart.
     if ($wpdb->last_error === '' && is_array($rows)) {
         foreach ($ids as $id) {
@@ -438,6 +444,7 @@ function geoguru_discovery_posts_languages($posts, $plugin) {
     }
     // The table couldn't be read: ask WPML post by post.
     foreach ($ids as $id) {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's own filter.
         $details = apply_filters('wpml_post_language_details', null, $id);
         $languages[$id] = is_array($details) && !empty($details['language_code']) ? (string) $details['language_code'] : null;
     }
@@ -535,8 +542,10 @@ function geoguru_discovery_posts_item($post, $fields, $languages, $builder_lengt
 // The answer is per-site and private: no page cache or CDN may keep a copy.
 function geoguru_discovery_posts_mark_uncacheable() {
     if (!defined('DONOTCACHEPAGE')) {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins agree on; it is theirs to name.
         define('DONOTCACHEPAGE', true);
     }
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own action.
     do_action('litespeed_control_set_nocache', 'post list for discovery');
 }
 

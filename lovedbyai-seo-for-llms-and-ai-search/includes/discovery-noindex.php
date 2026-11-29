@@ -174,7 +174,7 @@ function geoguru_noindex_woo_private_page_ids() {
 function geoguru_noindex_yoast_indexables($ids) {
     global $wpdb;
     $table = $wpdb->prefix . 'yoast_indexable';
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Yoast SEO's own table, read in one query per page of posts. The table name is our prefix plus a fixed string, and every value goes through prepare().
     $rows = $wpdb->get_results(
         $wpdb->prepare(
             "SELECT object_id, is_robots_noindex FROM $table
@@ -182,6 +182,7 @@ function geoguru_noindex_yoast_indexables($ids) {
             $ids
         )
     );
+    // phpcs:enable
     // wpdb returns an empty array on a failed query too; last_error tells the two apart.
     if ($wpdb->last_error !== '' || !is_array($rows)) {
         return null;
@@ -252,7 +253,7 @@ function geoguru_noindex_rank_math($type, $values, $woo_private) {
 function geoguru_noindex_aioseo_rows($ids) {
     global $wpdb;
     $table = $wpdb->prefix . 'aioseo_posts';
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- All in One SEO's own table, read in one query per page of posts. The table name is our prefix plus a fixed string, and every value goes through prepare().
     $rows = $wpdb->get_results(
         $wpdb->prepare(
             "SELECT post_id, robots_default, robots_noindex FROM $table
@@ -260,6 +261,7 @@ function geoguru_noindex_aioseo_rows($ids) {
             $ids
         )
     );
+    // phpcs:enable
     if ($wpdb->last_error !== '' || !is_array($rows)) {
         return null;
     }

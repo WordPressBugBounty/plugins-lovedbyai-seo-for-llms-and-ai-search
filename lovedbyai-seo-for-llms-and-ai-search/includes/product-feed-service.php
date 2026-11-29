@@ -306,9 +306,11 @@ class GeoGuru_ProductFeedService {
         }
 
         if (!defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins agree on; it is theirs to name.
             define('DONOTCACHEPAGE', true);
         }
         // Nothing another plugin buffered may end up in front of, or instead of, the feed.
+        // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- a compressed stream cannot be cleared below; applies to this one feed response.
         @ini_set('zlib.output_compression', 'Off');
         while (ob_get_level() > 0) {
             ob_end_clean();
@@ -742,6 +744,7 @@ class GeoGuru_ProductFeedService {
         wp_remote_post(rest_url('geoguru-api/product-feed/build'), array(
             'timeout' => 0.01,
             'blocking' => false,
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core's own filter for requests a site sends to itself.
             'sslverify' => apply_filters('https_local_ssl_verify', false),
             'body' => array('key' => $key),
         ));

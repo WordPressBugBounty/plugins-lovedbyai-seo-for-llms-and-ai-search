@@ -185,8 +185,10 @@ class GeoGuru_UcpService {
             return;
         }
         if (!defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins agree on; it is theirs to name.
             define('DONOTCACHEPAGE', true);
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own action.
         do_action('litespeed_control_set_nocache', 'UCP profile');
         if ($available && $this->reason() === null) {
             $method = strtoupper(sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'] ?? 'GET')));

@@ -15,8 +15,10 @@ function geoguru_purge_page_caches($post_id = 0) {
     }
 
     if ($post_id > 0) {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own action.
         do_action('litespeed_purge_post', $post_id);
     } else {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own action.
         do_action('litespeed_purge_all');
     }
 
@@ -41,6 +43,7 @@ function geoguru_purge_page_caches($post_id = 0) {
 
 // One address that is not a post, from the same caches.
 function geoguru_purge_page_cache_url($url) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache's own action.
     do_action('litespeed_purge_url', $url);
     if (function_exists('rocket_clean_files')) {
         rocket_clean_files([$url]);

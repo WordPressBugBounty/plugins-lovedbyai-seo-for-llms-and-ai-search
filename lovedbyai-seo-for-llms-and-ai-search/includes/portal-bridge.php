@@ -72,22 +72,22 @@ function geoguru_portal_bridge_origin($url) {
  * @return bool
  */
 function geoguru_is_portal_screen($hook) {
-    global $lovedbyai_portal_slug, $lovedbyai_settings_slug, $lovedbyai_log_viewer_slug;
+    global $geoguru_portal_slug, $geoguru_settings_slug, $geoguru_log_viewer_slug;
 
-    if (strpos($hook, $lovedbyai_log_viewer_slug) !== false) {
+    if (strpos($hook, $geoguru_log_viewer_slug) !== false) {
         return false;
     }
 
     $screen = get_current_screen();
     $current_page = $screen ? $screen->id : '';
 
-    if ($current_page === $lovedbyai_portal_slug . '_page_' . $lovedbyai_settings_slug
-        || strpos($hook, $lovedbyai_settings_slug) !== false) {
+    if ($current_page === $geoguru_portal_slug . '_page_' . $geoguru_settings_slug
+        || strpos($hook, $geoguru_settings_slug) !== false) {
         return true;
     }
 
-    return $current_page === 'toplevel_page_' . $lovedbyai_portal_slug
-        || strpos($hook, $lovedbyai_portal_slug) !== false;
+    return $current_page === 'toplevel_page_' . $geoguru_portal_slug
+        || strpos($hook, $geoguru_portal_slug) !== false;
 }
 
 add_action('admin_enqueue_scripts', 'geoguru_enqueue_portal_bridge');

@@ -129,6 +129,7 @@ function geoguru_overlay_start_buffer() {
     // Our own fetch must read the site's content and must not seed a shared page cache.
     if (geoguru_overlay_is_lovedbyai_fetch()) {
         if (!defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins agree on; it is theirs to name.
             define('DONOTCACHEPAGE', true);
         }
         return;
