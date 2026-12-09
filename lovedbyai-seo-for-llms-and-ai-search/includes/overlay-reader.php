@@ -227,7 +227,7 @@ function geoguru_overlay_filter_output($html) {
     $blocks = isset($GLOBALS['geoguru_overlay_blocks']) && is_array($GLOBALS['geoguru_overlay_blocks'])
         ? $GLOBALS['geoguru_overlay_blocks']
         : array();
-    if (!is_string($html) || (!is_array($payload) && empty($blocks))) {
+    if (!is_string($html) || $html === '' || (!is_array($payload) && empty($blocks))) {
         return $html;
     }
 

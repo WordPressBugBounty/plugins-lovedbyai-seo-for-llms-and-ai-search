@@ -116,6 +116,11 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
             return geoguru_request_delivery()['mirror'] !== 'off';
         }
 
+        // A link on page 2 and later lets crawlers walk a whole archive under the query arg.
+        private function is_paginated_request(): bool {
+            return is_paged() || (int) get_query_var('page') > 1;
+        }
+
         /**
          * Enqueue dynamic styles for LLM version link
          */
@@ -157,7 +162,7 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
          * Enqueue inline JavaScript for LLM version link positioning
          */
         public function enqueue_llm_link_script() {
-            if (!$this->link_enabled()) {
+            if (!$this->link_enabled() || $this->is_paginated_request()) {
                 return;
             }
             // Check if we should show the link (same logic as display_footer_links)
@@ -227,7 +232,7 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
         public function render_llm_link_shortcode($atts) {
             // The link points at the mirror; with no mirror there is nothing to point at. Return an
             // empty string rather than deregistering the shortcode, which would print the raw tag.
-            if (!$this->link_enabled()) {
+            if (!$this->link_enabled() || $this->is_paginated_request()) {
                 return '';
             }
 
@@ -308,6 +313,7 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
             if (geoguru_is_mirror_request()) {
                 // Set for every ?llm_view=1 request: the page's own setting is not known yet here.
                 add_filter('litespeed_can_optm', '__return_false');
+                // Serves the AI copy, or sends the visitor to the plain URL when there is none to serve.
                 add_action('template_redirect', array($this, 'serve_llm_version_if_cdn'), PHP_INT_MAX);
                 return;
             }
@@ -500,20 +506,69 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
             });
         }
 
-        public function serve_llm_version_if_cdn() {
-            if (geoguru_request_delivery()['mirror'] !== 'cdn_fetch') {
-                return;
-            }
+        public function mirror_request_outcome() {
+            $outcome = array('action' => GEOGURU_MIRROR_ACTION_RENDER, 'body' => null, 'target' => null);
             // WordPress does not serve this page, so neither does the mirror.
             if (geoguru_is_unservable_request()) {
-                $this->logger->debug('Page not served by WordPress, LLM version not served', ['wp_hook' => current_action()]);
+                return $outcome;
+            }
+
+            $mirror = geoguru_request_delivery()['mirror'];
+            $noindex = geoguru_mirror_request_noindex();
+            // The CDN is asked only when its answer can change the outcome.
+            $copy = ($mirror === 'cdn_fetch' && $noindex !== true) ? $this->fetch_optimized_copy() : null;
+
+            $outcome['action'] = geoguru_mirror_request_action(array(
+                'mirror' => $mirror,
+                'unservable' => false,
+                'own_fetch' => geoguru_overlay_is_lovedbyai_fetch(),
+                'noindex' => $noindex,
+                'cdn' => $copy === null ? null : $copy['state'],
+                'overlay_started' => geoguru_mirror_overlay_started(),
+            ));
+
+            if ($outcome['action'] === GEOGURU_MIRROR_ACTION_SERVE) {
+                $outcome['body'] = $copy['body'];
+            } elseif ($outcome['action'] === GEOGURU_MIRROR_ACTION_REDIRECT) {
+                $request_uri = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
+                $target = geoguru_mirror_safe_redirect_path(remove_query_arg(GEOGURU_LLM_VIEW_QUERY_ARG, $request_uri));
+                // A target equal to the request would loop; one WordPress refuses would go to wp-admin.
+                if ($target === null || $target === $request_uri || wp_validate_redirect($target, '') === '') {
+                    $outcome['action'] = GEOGURU_MIRROR_ACTION_RENDER;
+                } else {
+                    $outcome['target'] = $target;
+                }
+            }
+            return $outcome;
+        }
+
+        public function serve_llm_version_if_cdn() {
+            $outcome = $this->mirror_request_outcome();
+
+            if ($outcome['action'] === GEOGURU_MIRROR_ACTION_REDIRECT) {
+                // Once output has started no redirect can go out, and exiting would leave an empty page.
+                if (!headers_sent()) {
+                    $this->logger->debug('No LLM version to serve, redirecting to the page', ['wp_hook' => current_action()]);
+                    // Uncacheable, so the address serves the AI version again as soon as one exists.
+                    if (!defined('DONOTCACHEPAGE')) {
+                        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins agree on; it is theirs to name.
+                        define('DONOTCACHEPAGE', true);
+                    }
+                    nocache_headers();
+                    // False when a wp_redirect filter cancelled it: render the page, not an empty one.
+                    if (wp_safe_redirect($outcome['target'], GEOGURU_MIRROR_REDIRECT_STATUS)) {
+                        exit;
+                    }
+                }
+                $this->logger->warning('Redirect not sent, rendering the page', ['wp_hook' => current_action()]);
                 return;
             }
-            $optimized_content = $this->get_optimized_content();
-            if (!$optimized_content) {
-                $this->logger->debug('Optimized content not found, returning original content', ['wp_hook' => current_action()]);
+
+            if ($outcome['action'] !== GEOGURU_MIRROR_ACTION_SERVE) {
+                $this->logger->debug('LLM version not served, rendering the page', ['wp_hook' => current_action()]);
                 return;
             }
+            $optimized_content = $outcome['body'];
             $this->logger->debug('Displaying LLM version page', ['wp_hook' => current_action()]);
 
             status_header(200);
@@ -598,7 +653,7 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
         }
 
         public function display_footer_links() {
-            if (!$this->link_enabled()) {
+            if (!$this->link_enabled() || $this->is_paginated_request()) {
                 return;
             }
             // Skip footer output if shortcode already rendered the link
@@ -714,23 +769,23 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
             });
         }
         private function get_optimized_content() {
-            $url = GeoGuru_Utils::get_current_full_url();
-            $website_id = get_option('geoguru_site_id', '');
-    
-            $optimized_content = $this->get_optimized_content_from_cdn($url, $website_id);
-    
-            if ($optimized_content) {
-                return $optimized_content;
-            }
-            return false;
+            $copy = $this->fetch_optimized_copy();
+            return $copy['state'] === 'found' ? $copy['body'] : false;
+        }
+
+        // 'missing' only for a definite 404; anything the CDN could not answer is 'error'.
+        public function fetch_optimized_copy() {
+            return $this->get_optimized_content_from_cdn(GeoGuru_Utils::get_current_full_url(), get_option('geoguru_site_id', ''));
         }
     
         private function get_optimized_content_from_cdn($url, $website_id) {
+            $error = array('state' => 'error', 'body' => null);
+
             // Get CDN base URL from configuration
             $cdn_url = get_option('geoguru_optimized_content_cdn_url');
             if (empty($cdn_url)) {
                 $this->logger->error('CDN URL not found, cannot fetch optimized content', ['wp_hook' => current_action()]);
-                return null;
+                return $error;
             }
             
             // The page key the optimizer names files by: lowercase host + path (percent-encoded, as
@@ -766,7 +821,7 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
                     'error_code' => $response->get_error_code(),
                     'cdn_url' => $optimized_content_url
                 ]);
-                return null;
+                return $error;
             }
             
             $response_code = wp_remote_retrieve_response_code($response);
@@ -783,27 +838,27 @@ if (!class_exists('GeoGuru_RequestsInterceptor')) {
                         'content_length' => strlen($optimized_content),
                         'wp_hook' => current_action()
                     ]);
-                    return $optimized_content;
+                    return array('state' => 'found', 'body' => $optimized_content);
                 }
                 $this->logger->warning('Optimized content is empty, will trigger async optimization', [
                     'cdn_url' => $optimized_content_url,
                     'wp_hook' => current_action()
                 ]);
-                return null;
+                return $error;
             } elseif ($response_code === 404) {
                 $this->logger->info('Optimized content not found on CDN, will trigger async optimization', [
                     'cdn_url' => $optimized_content_url,
                     'wp_hook' => current_action()
                 ]);
                 // Content not found - this will trigger async optimization in the main flow
-                return null;
+                return array('state' => 'missing', 'body' => null);
             } else {
                 $this->logger->warning('Unexpected CDN response', [
                     'response_code' => $response_code,
                     'cdn_url' => $optimized_content_url,
                     'wp_hook' => current_action()
                 ]);
-                return null;
+                return $error;
             }
         }
     }

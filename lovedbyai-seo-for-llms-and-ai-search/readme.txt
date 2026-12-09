@@ -1,18 +1,18 @@
-# LovedByAI – AI SEO, GEO & AEO for ChatGPT and AI Search, Agentic Commerce for WooCommerce (ACP, UCP) & WebMCP
+# LovedByAI – AI Search Optimization, AEO & GEO
 Contributors: nivpenso
-Tags: ai seo, geo, aeo, chatgpt, agentic commerce
+Tags: ai search optimization, aeo, geo, agentic commerce, webmcp
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 2.10.2
+Stable tag: 2.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Get your small business recommended by ChatGPT, Gemini and Google AI. AI SEO for WordPress and WooCommerce: schema, FAQs, AI traffic.
+AI search optimization, AEO and GEO for WordPress, with agentic commerce for WooCommerce and WebMCP, so ChatGPT and Google AI recommend your business.
 
 ## Description
 
-**[LovedByAI](https://www.lovedby.ai) is a GEO plugin for WordPress and WooCommerce: generative engine optimization built for small businesses and online stores.** It automates the on-page work that helps ChatGPT, Perplexity, Gemini, Claude and Google AI Overviews understand, cite and recommend your site, makes your WooCommerce products available to AI shopping assistants through the Agentic Commerce Protocol (ACP) and the Universal Commerce Protocol (UCP), and reports AI crawler visits and AI referral traffic back to you.
+**[LovedByAI](https://www.lovedby.ai) is a GEO plugin for WordPress and WooCommerce: generative engine optimization built for small businesses and online stores.** It automates the on-page work that helps ChatGPT, Perplexity, Gemini, Claude and Google AI Overviews understand, cite and recommend your site, makes your WooCommerce products available to AI shopping assistants through the Agentic Commerce Protocol (ACP) and the Universal Commerce Protocol (UCP), and reports AI crawler visits and AI referral traffic back to you. On paid plans it also adds WebMCP tools, so AI agents can search your site and read your business details.
 
 **Best for:** small businesses and local services, WooCommerce stores, and agencies managing client sites.
 
@@ -31,7 +31,7 @@ https://www.youtube.com/watch?v=FPXFCLPOv4s
 - **Website crawlability check:** shows your robots.txt rules beside your server's live response for every AI crawler, grouped by vendor, so you can see which AI bots are blocked.
 - **llms.txt generator:** creates /llms.txt if your site does not have one and keeps it up to date. It is a small extra, not the core of the work: AI crawlers rarely request the file, so most of LovedByAI's effort goes into the content, FAQs and structured data above.
 - **IndexNow:** pings search engines that support IndexNow, such as Bing, when pages are added or changed.
-- **AI agent tools (WebMCP):** lets AI agents that browse the web search your site and read your business details, services and products through tools, instead of guessing from the page layout. On by default on paid plans.
+- **AI agent tools (WebMCP):** lets AI agents that browse the web search your site and read your business details and services through tools, instead of guessing from the page layout. On by default on paid plans.
 - **Agentic commerce for WooCommerce (ACP and UCP):** makes your WooCommerce catalog available to AI shopping assistants. A product feed in OpenAI's Agentic Commerce Protocol format lets ChatGPT show your products with live prices and stock, and the Universal Commerce Protocol (UCP) lets AI shopping agents that use it search your products and read live prices and stock. Paid plans.
 - **AI crawler tracking:** shows which AI bots visit your site and which pages they read, including GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot, Googlebot, Bingbot, Applebot, Amazonbot and Meta-ExternalAgent.
 - **AI referral traffic analytics:** counts the visitors that ChatGPT, Perplexity, Gemini, Claude and other AI assistants send you, page by page.
@@ -42,11 +42,10 @@ https://www.youtube.com/watch?v=FPXFCLPOv4s
 
 When people ask ChatGPT what to buy, the answer comes from product data the assistant can trust: price, stock, images and a link to buy. LovedByAI gives your WooCommerce store that data, with no separate feed plugin.
 
-- **ChatGPT product feed (ACP):** your catalog in OpenAI's product feed format, served from your own domain at a private link. Paste the link into ChatGPT's merchant portal once.
+- **ChatGPT product feed (ACP):** your catalog in OpenAI's product feed format, served from your own domain at a private link. Paste the link into ChatGPT Business Hub once.
 - **UCP product catalog:** publishes your store's Universal Commerce Protocol profile at /.well-known/ucp, so AI shopping agents that use UCP can search your products and read live prices and stock. Paid plans.
 - **Kept current on every save:** when you add, edit or delete a product, its feed entry changes in the same moment. A full rebuild runs every day as a safety net.
 - **Straight from WooCommerce:** title, description, price, stock status, images, brand and weight come from your store as they are.
-- **AI agent tools:** AI agents shopping for someone can search your products through WebMCP instead of scraping your pages.
 - **See what AI sends you:** AI crawler visits to your product pages and the shoppers AI assistants refer to your store.
 
 Works alongside your existing Google Shopping or Facebook feed plugin.
@@ -104,7 +103,7 @@ Yes. Agencies can refer clients or buy licenses in bulk and move them between cl
 
 ### How do I get my WooCommerce products to show up in ChatGPT shopping?
 
-ChatGPT shows products from merchants who give it a product feed. On a paid plan, LovedByAI builds that feed from your WooCommerce catalog in OpenAI's product feed format and keeps it current as you edit products. Copy the feed link from your LovedByAI dashboard and paste it into ChatGPT's merchant portal once. OpenAI decides which merchants and products it shows.
+ChatGPT shows products from merchants who give it a product feed. On a paid plan, LovedByAI builds that feed from your WooCommerce catalog in OpenAI's product feed format and keeps it current as you edit products. Copy the feed link from your LovedByAI dashboard and paste it into ChatGPT Business Hub once. OpenAI decides which merchants and products it shows.
 
 ### Can LovedByAI help my law firm or local business get recommended by ChatGPT?
 
@@ -120,7 +119,7 @@ They describe the same goal from different angles. GEO (generative engine optimi
 
 ### Does LovedByAI work with WooCommerce?
 
-Yes. LovedByAI optimizes your store's pages like any other WordPress site, and on paid plans adds agentic commerce: a ChatGPT product feed (ACP), a Universal Commerce Protocol (UCP) product catalog for AI shopping agents, and AI agent tools for your products. It runs alongside WooCommerce's own settings and your existing Google Shopping or Facebook feed plugin.
+Yes. LovedByAI optimizes your store's pages like any other WordPress site, and on paid plans adds agentic commerce: a ChatGPT product feed (ACP) and a Universal Commerce Protocol (UCP) product catalog for AI shopping agents. It runs alongside WooCommerce's own settings and your existing Google Shopping or Facebook feed plugin.
 
 ### What is the Agentic Commerce Protocol (ACP)?
 
@@ -132,7 +131,7 @@ UCP is the open standard Google and Shopify introduced so AI agents can discover
 
 ### What are AI agent tools (WebMCP)?
 
-WebMCP is a browser standard that lets a website offer tools to AI agents, such as "search this site" or "list the products". LovedByAI adds these tools to your site, so an AI agent acting for someone can find your products, services and business details reliably instead of guessing from the page layout.
+WebMCP is a browser standard that lets a website offer tools to AI agents, such as "search this site" or "read the business details". LovedByAI adds these tools to your site, so an AI agent acting for someone can find your services and business details reliably instead of guessing from the page layout.
 
 ### Does LovedByAI work with Yoast SEO, Rank Math or All in One SEO?
 
@@ -219,6 +218,11 @@ Yes. A free account at lovedby.ai is required to use this plugin. The free tier 
 The plugin embeds a service management interface (portal app) via iframe for configuration, monitoring, and analytics. This interface is hosted on LovedByAI servers and requires an active account connection.
 
 ## Changelog
+
+### 2.11.0
+- The AI-version address of a page that has no AI version now redirects to the page itself.
+- The AI-version link is no longer shown on page 2 and later of archives and multi-page posts.
+- A page set to noindex in your SEO plugin no longer has an AI-version address.
 
 ### 2.10.2
 - Tested with WordPress 7.2.
