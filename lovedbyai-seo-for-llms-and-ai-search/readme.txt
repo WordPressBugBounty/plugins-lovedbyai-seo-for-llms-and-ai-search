@@ -4,7 +4,7 @@ Tags: ai search optimization, aeo, geo, agentic commerce, webmcp
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 2.11.0
+Stable tag: 2.11.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -218,6 +218,11 @@ Yes. A free account at lovedby.ai is required to use this plugin. The free tier 
 The plugin embeds a service management interface (portal app) via iframe for configuration, monitoring, and analytics. This interface is hosted on LovedByAI servers and requires an active account connection.
 
 ## Changelog
+
+### 2.11.1
+- The ChatGPT product feed now lists each product's store country and the countries the store sells to. ChatGPT requires both.
+- The feed link you are given is now checked from outside your site, and an address that reaches your site is chosen. Some hosts answer every .gz address themselves. A link you already pasted keeps working.
+- The feed's .jsonl address now returns the same gzipped file as its .jsonl.gz address.
 
 ### 2.11.0
 - The AI-version address of a page that has no AI version now redirects to the page itself.

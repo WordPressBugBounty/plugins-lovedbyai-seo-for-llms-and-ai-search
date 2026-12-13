@@ -84,7 +84,8 @@ if (!function_exists('geoguru_product_feed_row')) {
      * @param array $p     One product or variation: id, parent_id, title, description, url, image,
      *                     images, regular_price, sale_price, stock_status, brand, gtin, category,
      *                     weight, length, width, height, review_count, rating, variant.
-     * @param array $store seller_name, seller_url, currency, decimals, weight_unit, dimension_unit.
+     * @param array $store seller_name, seller_url, currency, decimals, weight_unit, dimension_unit,
+     *                     country, selling, selling_countries.
      * @return array array('row' => array|null, 'skip' => reason or '')
      */
     function geoguru_product_feed_row(array $p, array $store) {
@@ -105,6 +106,18 @@ if (!function_exists('geoguru_product_feed_row')) {
         $seller = geoguru_product_feed_text(isset($store['seller_name']) ? $store['seller_name'] : '', 150);
         if ($seller === '') {
             return $skip('no_seller');
+        }
+        $country = isset($store['country']) ? (string) $store['country'] : '';
+        if (!preg_match('/^[A-Z]{2}\z/', $country)) {
+            return $skip('no_country');
+        }
+        // A store that sells everywhere would list every country, so only a chosen list is used.
+        $targets = array();
+        $chosen = isset($store['selling'], $store['selling_countries']) && $store['selling'] === 'specific' ? $store['selling_countries'] : array();
+        foreach (is_array($chosen) ? $chosen : array() as $code) {
+            if (is_string($code) && preg_match('/^[A-Z]{2}\z/', $code)) {
+                $targets[$code] = $code;
+            }
         }
 
         $currency = isset($store['currency']) ? $store['currency'] : '';
@@ -144,6 +157,8 @@ if (!function_exists('geoguru_product_feed_row')) {
             'image_url' => $image,
             'availability' => $availability,
             'price' => $price,
+            'target_countries' => $targets ? array_values($targets) : array($country),
+            'store_country' => $country,
         );
 
         $sale_money = geoguru_product_feed_money($sale, $currency, $decimals);

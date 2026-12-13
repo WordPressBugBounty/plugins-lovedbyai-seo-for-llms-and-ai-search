@@ -61,6 +61,7 @@ class GeoGuru_ProductFeedService {
     // Public names: keep them neutral.
     const PUBLIC_PATH = 'product-feed';
     const PUBLIC_QUERY_ARG = 'product_feed';
+    const PROBE_QUERY_ARG = 'probe';
     const UPLOADS_DIR = 'product-feed';
 
     const PAGE_SIZE = 50;
@@ -110,8 +111,9 @@ class GeoGuru_ProductFeedService {
     /**
      * Which feed a request asks for, from its path and its `product_feed` query value.
      *
-     * Two shapes, because a site with plain permalinks never routes an unknown path to WordPress:
-     *   /product-feed/<token>.jsonl.gz   (or .jsonl for the uncompressed file)
+     * Two shapes, because a site with plain permalinks never routes an unknown path to WordPress.
+     * Both paths answer with the same gzipped file: some hosts never pass a .gz address on.
+     *   /product-feed/<token>.jsonl.gz   (or .jsonl)
      *   /?product_feed=<token>           (add &format=jsonl for the uncompressed file)
      *
      * @return array|null array('token' => 32 hex chars, 'gzip' => bool)
@@ -119,7 +121,7 @@ class GeoGuru_ProductFeedService {
     public static function match_request($path, $query_token, $query_format = '') {
         $pattern = '#/' . self::PUBLIC_PATH . '/([a-f0-9]{32})\.jsonl(\.gz)?/?$#';
         if (is_string($path) && preg_match($pattern, $path, $m)) {
-            return array('token' => $m[1], 'gzip' => !empty($m[2]));
+            return array('token' => $m[1], 'gzip' => true);
         }
         if (is_string($query_token) && preg_match('/^[a-f0-9]{32}$/', $query_token)) {
             return array('token' => $query_token, 'gzip' => $query_format !== 'jsonl');
@@ -187,6 +189,9 @@ class GeoGuru_ProductFeedService {
             'update_option_woocommerce_currency',
             'update_option_woocommerce_weight_unit',
             'update_option_woocommerce_dimension_unit',
+            'update_option_woocommerce_default_country',
+            'update_option_woocommerce_allowed_countries',
+            'update_option_woocommerce_specific_allowed_countries',
             'edited_product_cat',
             'delete_product_cat',
             'edited_product_brand',
@@ -239,12 +244,10 @@ class GeoGuru_ProductFeedService {
         return $token;
     }
 
-    public function feed_url() {
-        $token = $this->token();
-        if ((string) get_option('permalink_structure', '') !== '') {
-            return home_url('/' . self::PUBLIC_PATH . '/' . $token . '.jsonl.gz');
-        }
-        return add_query_arg(self::PUBLIC_QUERY_ARG, $token, home_url('/'));
+    // Every address the feed answers at. Which one reaches the site depends on the host.
+    public function feed_urls() {
+        $path = home_url('/' . self::PUBLIC_PATH . '/' . $this->token() . '.jsonl');
+        return array($path . '.gz', add_query_arg(self::PUBLIC_QUERY_ARG, $this->token(), home_url('/')), $path);
     }
 
     private function feed_dir() {
@@ -317,6 +320,16 @@ class GeoGuru_ProductFeedService {
         }
         nocache_headers();
         header('X-Robots-Tag: noindex');
+
+        // A check of whether this address reaches the site: not a read of the feed.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- echoes a value of a fixed shape
+        $probe = isset($_GET[self::PROBE_QUERY_ARG]) ? sanitize_text_field(wp_unslash($_GET[self::PROBE_QUERY_ARG])) : '';
+        if (preg_match('/^[a-f0-9]{32}$/', $probe)) {
+            status_header(200);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo $probe; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 32 hex characters
+            exit;
+        }
 
         $file = $this->feed_file();
         // Changes that could not be applied when they happened (a full build or another change was
@@ -918,6 +931,9 @@ class GeoGuru_ProductFeedService {
                 'decimals' => wc_get_price_decimals(),
                 'weight_unit' => (string) get_option('woocommerce_weight_unit', ''),
                 'dimension_unit' => (string) get_option('woocommerce_dimension_unit', ''),
+                'country' => (string) wc_get_base_location()['country'],
+                'selling' => (string) get_option('woocommerce_allowed_countries', ''),
+                'selling_countries' => get_option('woocommerce_specific_allowed_countries', array()),
             );
         }
         return $this->store;
@@ -1085,7 +1101,7 @@ class GeoGuru_ProductFeedService {
             'entitled' => $entitled,
             'woocommerce_active' => class_exists('WooCommerce'),
             'status' => !$entitled ? 'not_entitled' : (!$enabled ? 'off' : ($ready ? 'ready' : 'building')),
-            'url' => $enabled ? $this->feed_url() : null,
+            'urls' => $enabled ? $this->feed_urls() : null,
             'built_at' => isset($state['built_at']) ? (int) $state['built_at'] : null,
             'items' => isset($state['items']) ? (int) $state['items'] : null,
             'skipped' => (object) $this->skipped_by_reason(),
