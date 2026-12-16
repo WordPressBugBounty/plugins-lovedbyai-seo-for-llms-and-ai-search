@@ -95,6 +95,27 @@ class GeoGuru_Utils {
         return $protocol . '://' . $host . $port . $request_uri;
     }
 
+    public static function get_visited_url() {
+        $url = self::get_current_full_url();
+        // Weglot rewrites REQUEST_URI to the untranslated path; its own URL keeps the language.
+        if (!function_exists('weglot_get_current_full_url')) {
+            return $url;
+        }
+        try {
+            $translated = weglot_get_current_full_url();
+        } catch (\Throwable $e) {
+            return $url;
+        }
+        $path = is_string($translated) ? wp_parse_url($translated, PHP_URL_PATH) : null;
+        $own = wp_parse_url($url);
+        if (!is_string($path) || $path === '' || !isset($own['scheme'], $own['host'])) {
+            return $url;
+        }
+        $query = wp_parse_url($translated, PHP_URL_QUERY);
+        $port = isset($own['port']) ? ':' . $own['port'] : '';
+        return $own['scheme'] . '://' . $own['host'] . $port . $path . (is_string($query) && $query !== '' ? '?' . $query : '');
+    }
+
 
     /**
      * User agents we recognise, grouped by category.

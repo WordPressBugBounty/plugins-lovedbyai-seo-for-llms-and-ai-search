@@ -4,7 +4,7 @@ Tags: ai search optimization, aeo, geo, agentic commerce, webmcp
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 2.11.1
+Stable tag: 2.11.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -218,6 +218,9 @@ Yes. A free account at lovedby.ai is required to use this plugin. The free tier 
 The plugin embeds a service management interface (portal app) via iframe for configuration, monitoring, and analytics. This interface is hosted on LovedByAI servers and requires an active account connection.
 
 ## Changelog
+
+### 2.11.2
+- On sites translated with Weglot, AI crawler visits to a translated page are now recorded under that page's own address, such as /fr/about/, instead of the original-language page.
 
 ### 2.11.1
 - The ChatGPT product feed now lists each product's store country and the countries the store sells to. ChatGPT requires both.

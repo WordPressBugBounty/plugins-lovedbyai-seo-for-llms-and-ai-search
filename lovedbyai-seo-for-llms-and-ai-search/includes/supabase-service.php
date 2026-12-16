@@ -296,7 +296,7 @@ if (!class_exists('GeoGuru_SupabaseService')) {
                 'function_params'=> array_merge([
                     'site_id' => $site_id,
                     'secret_token' => $secret_token,
-                    'url' => GeoGuru_Utils::get_current_full_url(),
+                    'url' => GeoGuru_Utils::get_visited_url(),
                     'user_agent' => isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field( wp_unslash ($_SERVER['HTTP_USER_AGENT'])) : 'Unknown',
                     'bot_type' => 'ai-search',
                     'bot_name' => 'crawler',
