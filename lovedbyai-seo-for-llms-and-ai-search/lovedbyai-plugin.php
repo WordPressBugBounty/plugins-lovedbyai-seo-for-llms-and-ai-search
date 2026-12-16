@@ -3,11 +3,13 @@
  * Plugin Name: LovedByAI - Generative Engine Optimization AI Search
  * Description: Automatically optimize your website to ensure it gets noticed by LLMs and AI search engines.
  * Plugin URI: https://lovedby.ai
- * Version: 2.11.2
+ * Version: 2.12.1
  * Author: LovedByAI
  * Author URI: https://lovedby.ai
  * Requires PHP: 7.1
  * Requires at least: 5.8
+ * WC requires at least: 8.2
+ * WC tested up to: 11.4
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * 
@@ -52,6 +54,7 @@ $geoguru_required_files = [
     'includes/content-signals-service.php',
     'includes/discovery-posts-service.php',
     'includes/site-cleanup-service.php',
+    'includes/abilities.php',
     'includes/product-feed-service.php',
     'includes/ucp/ucp-catalog.php',
     'includes/ucp/ucp-agent.php',
@@ -76,6 +79,22 @@ define('LOVEDBYAI_DEFAULT_WHITE_LABEL_DISPLAY_NAME', 'AI Optimizations');
 register_activation_hook(__FILE__, 'geoguru_plugin_activated');
 register_deactivation_hook(__FILE__, 'geoguru_plugin_deactivate');
 register_uninstall_hook(__FILE__, 'geoguru_plugin_uninstall');
+
+// Tell WooCommerce which of its features this plugin works with; the Woo Marketplace requires HPOS
+// (custom_order_tables) compatibility. WooCommerce's compatibility screens only look at plugins with the
+// "WC tested up to" header above. The plugin reads products only: it never reads or writes orders (the
+// order post types are on the deny list in includes/discovery-posts-service.php) and adds nothing to the
+// cart or checkout. The hook only fires when WooCommerce is active.
+add_action('before_woocommerce_init', 'geoguru_declare_woocommerce_compatibility');
+
+function geoguru_declare_woocommerce_compatibility() {
+    if (!class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')) {
+        return;
+    }
+    foreach (array('custom_order_tables', 'cart_checkout_blocks') as $feature) {
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility($feature, __FILE__, true);
+    }
+}
 
 // Register REST API routes
 add_action('rest_api_init', 'geoguru_register_rest_routes');
@@ -1001,6 +1020,29 @@ function geoguru_rest_get_settings($request) {
     return new WP_REST_Response($settings, 200);
 }
 
+function geoguru_save_connection($site_id, $secret_token) {
+    $connection_changed = geoguru_site_connection_changed(
+        (string) get_option('geoguru_site_id', ''),
+        (string) get_option('geoguru_secret_token', ''),
+        $site_id,
+        $secret_token
+    );
+    if (!empty($site_id)) {
+        update_option('geoguru_site_id', $site_id);
+    }
+    if (!empty($secret_token)) {
+        update_option('geoguru_secret_token', $secret_token);
+    }
+    // A site that just connected has never synced: the sync is what reports its plugin version and
+    // e-commerce platform, and nothing else runs it until our next update. On the next cron run
+    // (or the next admin request, where cron does not fire), not here, so this request does not
+    // wait on the fetch.
+    if ($connection_changed) {
+        geoguru_schedule_synced_settings_reconcile();
+    }
+    return $connection_changed;
+}
+
 /**
  * REST API callback: Update settings
  * 
@@ -1076,25 +1118,7 @@ function geoguru_rest_update_settings($request) {
         }
     }
 
-    $connection_changed = geoguru_site_connection_changed(
-        (string) get_option('geoguru_site_id', ''),
-        (string) get_option('geoguru_secret_token', ''),
-        $site_id,
-        $secret_token
-    );
-    if (!empty($site_id)) {
-        update_option('geoguru_site_id', $site_id);
-    }
-    if (!empty($secret_token)) {
-        update_option('geoguru_secret_token', $secret_token);
-    }
-    // A site that just connected has never synced: the sync is what reports its plugin version and
-    // e-commerce platform, and nothing else runs it until our next update. On the next cron run
-    // (or the next admin request, where cron does not fire), not here, so this request does not
-    // wait on the fetch.
-    if ($connection_changed) {
-        geoguru_schedule_synced_settings_reconcile();
-    }
+    geoguru_save_connection($site_id, $secret_token);
     if ($validated_delivery !== null) {
         geoguru_delivery_store($validated_delivery);
     }

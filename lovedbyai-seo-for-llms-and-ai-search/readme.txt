@@ -4,7 +4,7 @@ Tags: ai search optimization, aeo, geo, agentic commerce, webmcp
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 2.11.2
+Stable tag: 2.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -218,6 +218,13 @@ Yes. A free account at lovedby.ai is required to use this plugin. The free tier 
 The plugin embeds a service management interface (portal app) via iframe for configuration, monitoring, and analytics. This interface is hosted on LovedByAI servers and requires an active account connection.
 
 ## Changelog
+
+### 2.12.1
+- Declared compatibility with WooCommerce High-Performance Order Storage (HPOS) and the cart and checkout blocks.
+- On stores where WooCommerce's own UCP is switched on, the plugin now always leaves the UCP address to WooCommerce, including right after it is switched on.
+
+### 2.12.0
+- Adds WordPress abilities that let a site builder connect a new site to LovedByAI during setup (WordPress 6.9 or later).
 
 ### 2.11.2
 - On sites translated with Weglot, AI crawler visits to a translated page are now recorded under that page's own address, such as /fr/about/, instead of the original-language page.

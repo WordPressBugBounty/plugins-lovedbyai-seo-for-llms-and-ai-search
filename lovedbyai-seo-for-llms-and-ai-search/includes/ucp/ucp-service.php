@@ -81,8 +81,19 @@ class GeoGuru_UcpService {
         return null;
     }
 
+    // WooCommerce 11.4 has its own UCP, off by default. Its switch is read directly because its rewrite
+    // rule is stored only after WordPress next rebuilds the rules, and until then ours would answer first.
+    private function woocommerce_publishes_profile() {
+        return class_exists('Automattic\WooCommerce\Internal\Ucp\UcpDiscovery')
+            && class_exists('Automattic\WooCommerce\Utilities\FeaturesUtil')
+            && \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled('ucp');
+    }
+
     private function other_provider() {
         if (file_exists(ABSPATH . '.well-known/ucp')) {
+            return true;
+        }
+        if ($this->woocommerce_publishes_profile()) {
             return true;
         }
         $rules = get_option('rewrite_rules', []);

@@ -103,6 +103,25 @@ if (!class_exists('GeoGuru_SupabaseService')) {
             return false;
         }
 
+        public function integration_connect(array $payload) {
+            if (empty($this->supabase_url)) {
+                return new WP_Error('geoguru_not_configured', 'Not configured');
+            }
+            $response = wp_remote_post($this->supabase_url . '/functions/v1/integration-connect', [
+                'headers' => ['Content-Type' => 'application/json'],
+                'body' => wp_json_encode($payload),
+                'timeout' => 12
+            ]);
+            if (is_wp_error($response)) {
+                return $response;
+            }
+            $decoded = json_decode(wp_remote_retrieve_body($response), true);
+            return [
+                'code' => (int) wp_remote_retrieve_response_code($response),
+                'body' => is_array($decoded) ? $decoded : null
+            ];
+        }
+
         /**
          * Fetch the site's synced settings from the backend so the plugin can reconcile local
          * options to the source of truth on activation. Authenticated by site_id + secret_token.
